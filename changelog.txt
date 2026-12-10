@@ -1,3 +1,6 @@
+Version 1.2.2 (2026-12-10)
+- Now lists Starsector 0.98.5a-RC10 as its game version.
+
 Version 1.2.1 (2026-11-21)
 - New names for the Omega core administrator skills: Zero Waste, Total Vigilance and Frictionless Trade. Their effects did not change.
 
