@@ -9,7 +9,6 @@ import org.apache.log4j.Logger;
 import com.fs.starfarer.api.EveryFrameScript;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.SectorAPI;
-import com.fs.starfarer.api.campaign.econ.CommodityOnMarketAPI;
 import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.econ.MarketImmigrationModifier;
@@ -26,7 +25,9 @@ import com.fs.starfarer.api.util.Misc;
 import astralascensionrenewed.Settings;
 
 /**
- * Runs every frame, also while paused, so a change made in the colony screen takes hold at once.
+ * Runs once a second of real time, also while paused, so a change made in the colony screen takes hold
+ * within a second. The first pass after a game load comes at once. Every frame would be a waste: what it
+ * sets sits under this mod's own ids and only goes stale when a colony really changes.
  *
  * For every colony governed by an Omega core it lifts the size limit to 15, doubles production and
  * halves demand (Zero Waste), and slows growth past size 10. For every colony past size
@@ -52,7 +53,12 @@ public final class AscensionScript implements EveryFrameScript {
     private final Ledger ledger = new Ledger("Colonial Hypergrowth");
     private final MarketImmigrationModifier strain = new GrowthStrain();
     private final boolean toolbox = Global.getSettings().getModManager().isModEnabled(TOOLBOX_ID);
+    /** Nanoseconds between passes. */
+    private static final long INTERVAL = 1_000_000_000L;
+
     private boolean failed;
+    private boolean ran;
+    private long last;
 
     private AscensionScript() {}
 
@@ -78,10 +84,14 @@ public final class AscensionScript implements EveryFrameScript {
     @Override
     public void advance(float amount) {
         if (failed) return;
+        long now = System.nanoTime();
+        if (ran && now - last < INTERVAL) return;
+        ran = true;
+        last = now;
         try {
             tick();
         } catch (RuntimeException e) {
-            // One bad frame must not take the campaign down with it. Logged once, then this mod
+            // One bad pass must not take the campaign down with it. Logged once, then this mod
             // stands still for the rest of the session.
             failed = true;
             log.error("Colonial Hypergrowth stopped after an error", e);
@@ -117,7 +127,7 @@ public final class AscensionScript implements EveryFrameScript {
         liftSizeLimit(market);
         doubleProduction(market);
         if (market.getSize() >= Ascension.VANILLA_MAX) {
-            // Re-added every frame to stay behind the buildings, which re-add themselves whenever the
+            // Re-added every pass to stay behind the buildings, which re-add themselves whenever the
             // colony is reapplied.
             market.removeTransientImmigrationModifier(strain);
             market.addTransientImmigrationModifier(strain);
@@ -151,15 +161,16 @@ public final class AscensionScript implements EveryFrameScript {
     /**
      * Zero Waste: every building makes twice as much and needs half as much, rounded
      * down. Production is a plain multiplier. Demand is set with a flat amount, recomputed every
-     * frame, so it can round down instead of to the nearest unit.
+     * pass, so it can round down instead of to the nearest unit.
      */
     private void doubleProduction(MarketAPI market) {
         for (Industry ind : market.getIndustries()) {
             for (MutableCommodityQuantity supply : ind.getAllSupply()) {
                 ledger.mult(supply.getQuantity(), PRODUCTION, 2f, OMEGA_ADMIN);
             }
-            for (CommodityOnMarketAPI commodity : market.getCommoditiesCopy()) {
-                halveDemand(ind.getDemand(commodity.getId()).getQuantity());
+            // Only what the building asks for: asking it for every commodity makes an empty entry for each.
+            for (MutableCommodityQuantity demand : ind.getAllDemand()) {
+                halveDemand(demand.getQuantity());
             }
         }
     }

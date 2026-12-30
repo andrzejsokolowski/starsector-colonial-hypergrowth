@@ -1,3 +1,6 @@
+Version 1.2.3 (2026-12-30)
+- Less work in the background: colonies are checked once a second instead of every frame. The effects are the same.
+
 Version 1.2.2 (2026-12-10)
 - Now lists Starsector 0.98.5a-RC10 as its game version.
 

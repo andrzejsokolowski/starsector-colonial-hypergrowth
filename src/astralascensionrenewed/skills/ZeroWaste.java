@@ -38,7 +38,7 @@ public class ZeroWaste {
         }
     }
 
-    /** Carried out every frame by AscensionScript: a skill can only add flat amounts to the colony. */
+    /** Carried out by AscensionScript: a skill can only add flat amounts to the colony. */
     public static class Level3 extends AdminEffect {
         public void apply(MarketAPI market, String id, float level) {
         }
